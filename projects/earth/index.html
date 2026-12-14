@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#01030a">
+<title>ORBITAL 07 · TERRA</title>
+<style>
+  :root { color-scheme: dark; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body { height: 100%; overflow: hidden; background: #01030a; }
+  body { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #a8ecff; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  .hud { position: fixed; inset: 0; pointer-events: none; z-index: 2; font-size: 9px;
+         letter-spacing: 1.7px; text-transform: uppercase; }
+  .hud > div { position: absolute; opacity: .82; }
+  .tl { top: 18px; left: 18px; }
+  .tr { top: 18px; right: 18px; text-align: right; }
+  .bl { bottom: 20px; left: 18px; }
+  .br { bottom: 20px; right: 18px; text-align: right; }
+  .dim { opacity: .40; }
+  .accent { color: #7df3ff; text-shadow: 0 0 10px rgba(80,230,255,.55); }
+  .bar { width: 118px; height: 1.5px; background: rgba(120,230,255,.14); margin-top: 7px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 34%; background: #7df3ff; box-shadow: 0 0 8px #7df3ff; animation: slide 3.2s ease-in-out infinite; }
+  @keyframes slide { 0%,100% { transform: translateX(-34%) } 50% { transform: translateX(290%) } }
+  .corner { position: fixed; width: 20px; height: 20px; border: 1px solid rgba(120,230,255,.40); z-index: 2; }
+  .c1 { top: 9px; left: 9px; border-right: 0; border-bottom: 0; }
+  .c2 { top: 9px; right: 9px; border-left: 0; border-bottom: 0; }
+  .c3 { bottom: 9px; left: 9px; border-right: 0; border-top: 0; }
+  .c4 { bottom: 9px; right: 9px; border-left: 0; border-top: 0; }
+  .vig { position: fixed; inset: 0; z-index: 1; pointer-events: none;
+         background: radial-gradient(ellipse at 50% 46%, transparent 42%, rgba(0,0,0,.80) 100%); }
+  .scan { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: .07;
+          background: repeating-linear-gradient(0deg, rgba(140,240,255,.5) 0 1px, transparent 1px 3px); }
+  .title { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 3;
+           font-size: 8.5px; letter-spacing: 5px; color: #cfefff; opacity: .42; text-align: center; }
+  .title small { display: block; margin-top: 6px; font-size: 6.5px; letter-spacing: 2.4px; color: #4e88a8; }
+  .hint { position: fixed; left: 50%; top: 44%; transform: translateX(-50%); z-index: 3;
+          font-size: 10px; letter-spacing: 3.5px; color: #9fe9ff; opacity: 0; text-align: center;
+          animation: hint 6s ease-in-out .8s 1 both; pointer-events: none; }
+  @keyframes hint {
+    0% { opacity: 0; transform: translateX(-50%) translateY(6px) }
+    15% { opacity: .85; transform: translateX(-50%) translateY(0) }
+    75% { opacity: .75 }
+    100% { opacity: 0; transform: translateX(-50%) translateY(-6px) }
+  }
+  .hint small { display: block; margin-top: 8px; font-size: 8px; letter-spacing: 2px; color: #6fb6d6; }
+  .audio-btn { position: fixed; right: 16px; bottom: 52px; z-index: 4; width: 34px; height: 34px;
+               border-radius: 50%; border: 1px solid rgba(120,230,255,.35); background: rgba(8,24,40,.55);
+               color: #8fe6ff; font-size: 13px; display: grid; place-items: center; cursor: pointer;
+               -webkit-tap-highlight-color: transparent; backdrop-filter: blur(4px); }
+  .audio-btn.off { color: #4b6b80; border-color: rgba(120,230,255,.15); }
+
+  /* ── 片头：高级排版 ── */
+  .intro { position: fixed; inset: 0; z-index: 6; display: grid; place-content: center;
+           justify-items: center; text-align: center; pointer-events: none;
+           background: radial-gradient(ellipse at 50% 46%, rgba(1,5,12,.58) 0%, rgba(1,5,12,.82) 55%, rgba(1,4,10,.93) 100%);
+           backdrop-filter: blur(1.2px); -webkit-backdrop-filter: blur(1.2px);
+           animation: introOut 1.6s ease-in-out 6.2s forwards; }
+  @keyframes introOut { to { opacity: 0; visibility: hidden } }
+
+  .wordmark { display: flex; gap: .02em; font-family: "Didot", "Bodoni MT", Georgia, "Times New Roman", serif;
+              font-weight: 400; font-size: clamp(40px, 13vw, 74px); letter-spacing: .22em;
+              line-height: 1; padding-left: .22em; }
+  .wordmark span {
+    display: inline-block; opacity: 0; transform: translateY(18px); filter: blur(7px);
+    background: linear-gradient(180deg, #ffffff 6%, #d6f2ff 42%, #7fc4e8 78%, #3d7fa8 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    text-shadow: 0 0 26px rgba(120, 210, 255, .18);
+    animation: letterIn 1.5s cubic-bezier(.19,1,.22,1) forwards;
+  }
+  .wordmark span:nth-child(1){ animation-delay: .35s }
+  .wordmark span:nth-child(2){ animation-delay: .50s }
+  .wordmark span:nth-child(3){ animation-delay: .65s }
+  .wordmark span:nth-child(4){ animation-delay: .80s }
+  .wordmark span:nth-child(5){ animation-delay: .95s }
+  @keyframes letterIn { to { opacity: 1; transform: translateY(0); filter: blur(0) } }
+
+  .rule { width: 0; height: 1px; margin: 22px 0 20px;
+          background: linear-gradient(90deg, transparent, rgba(150,225,255,.85), transparent);
+          animation: ruleIn 1.4s cubic-bezier(.19,1,.22,1) 1.35s forwards; }
+  @keyframes ruleIn { to { width: 210px } }
+
+  .tagline { font-size: 13px; letter-spacing: .62em; padding-left: .62em; color: #eaf9ff;
+             text-shadow: 0 2px 22px rgba(0,0,0,.95), 0 0 14px rgba(0,0,0,.8);
+             opacity: 0; transform: translateY(8px); animation: fadeUp 1.5s ease-out 1.9s forwards;
+             font-family: "Noto Serif SC", "Songti SC", "Source Han Serif SC", serif; font-weight: 300; }
+  .subline { margin-top: 14px; font-size: 8px; letter-spacing: .38em; padding-left: .38em;
+             color: #6fa8c8; opacity: 0; animation: fadeUp 1.6s ease-out 2.5s forwards; }
+  @keyframes fadeUp { to { opacity: .9; transform: translateY(0) } }
+
+  /* 光扫 */
+  .wordmark { position: relative; }
+  .wordmark::after {
+    content: ""; position: absolute; inset: -12% -30%; pointer-events: none;
+    background: linear-gradient(105deg, transparent 38%, rgba(190,240,255,.55) 50%, transparent 62%);
+    -webkit-mask-image: linear-gradient(105deg, transparent 38%, #000 50%, transparent 62%);
+    animation: sweep 2.6s ease-in-out 2.1s infinite;
+    mix-blend-mode: screen;
+  }
+  @keyframes sweep { 0% { transform: translateX(-60%); opacity: 0 } 35% { opacity: 1 }
+                     100% { transform: translateX(60%); opacity: 0 } }
+
+  /* 署名 */
+  .sign { position: fixed; left: 50%; bottom: 78px; transform: translateX(-50%); z-index: 3;
+          font-size: 8px; letter-spacing: .46em; padding-left: .46em; text-transform: uppercase;
+          color: rgba(150,220,255,.42); pointer-events: none; white-space: nowrap; }
+  .sign b { font-weight: 500; color: rgba(226,248,255,.92); letter-spacing: .46em;
+            text-shadow: 0 0 14px rgba(120,210,255,.55); }
+  .sign::before { content: ""; position: absolute; left: 50%; top: -9px; transform: translateX(-50%);
+                  width: 26px; height: 1px;
+                  background: linear-gradient(90deg, transparent, rgba(150,220,255,.55), transparent); }
+
+  .credit { margin-top: 26px; font-size: 7.5px; letter-spacing: .46em; padding-left: .46em;
+            color: rgba(150,220,255,.50); opacity: 0; animation: fadeUp 1.8s ease-out 3.2s forwards;
+            text-transform: uppercase; }
+  .credit b { font-weight: 500; color: rgba(226,248,255,.95); letter-spacing: .46em;
+              text-shadow: 0 0 16px rgba(120,210,255,.6); }
+
+  /* 常驻的中文衬线签名 */
+  .motto { position: fixed; left: 50%; bottom: 168px; transform: translateX(-50%); z-index: 3;
+           font-family: "Noto Serif SC", "Songti SC", "Source Han Serif SC", serif; font-weight: 300;
+           font-size: 11px; letter-spacing: .55em; padding-left: .55em; color: rgba(220,244,255,.62);
+           text-shadow: 0 0 18px rgba(90,180,240,.35); pointer-events: none; white-space: nowrap; }
+
+  /* 右侧竖排签名 */
+  .vert { position: fixed; right: 10px; top: 50%; transform: translateY(-50%) rotate(90deg);
+          z-index: 3; font-size: 8px; letter-spacing: .55em; color: rgba(150,220,255,.38);
+          pointer-events: none; white-space: nowrap; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div class="scan"></div>
+<div class="vig"></div>
+<div class="corner c1"></div><div class="corner c2"></div>
+<div class="corner c3"></div><div class="corner c4"></div>
+
+<div class="hud">
+  <div class="tl">ORBITAL 07 · TERRA<br><span class="dim">SURFACE SWEEP · 360°</span><div class="bar"><i></i></div></div>
+  <div class="tr">SURFACE <span class="accent">-58.2°C</span><br><span class="dim">GRAV </span><span class="accent">0.98 g</span></div>
+  <div class="bl"><span class="accent" id="status">扫 描 中</span><br><span class="dim" id="coord">LAT 22.0° · LON 000</span></div>
+  <div class="br">SCAN <span class="accent" id="cloud">--</span><br><span class="dim">FPS <span id="fps">--</span> · <span id="scale">0.55</span>× · YAW <span id="yawv">0</span>°</span></div>
+</div>
+<div class="hint">拖 动 旋 转<small>轻触屏幕开启环境音</small></div>
+<div class="title">TERRA · PROCEDURAL<small>ONE FILE · NO ASSETS · PURE SHADER</small></div>
+<div class="audio-btn off" id="audioBtn">♪</div>
+<div class="sign">MADE&nbsp;BY&nbsp;<b>WANG</b></div>
+<div class="motto">以算力观沧海</div>
+<div class="vert">A I &nbsp;·&nbsp; 观 沧 海</div>
+
+<div class="intro" id="intro">
+  <div class="wordmark"><span>T</span><span>E</span><span>R</span><span>R</span><span>A</span></div>
+  <div class="rule"></div>
+  <div class="tagline">以算力观沧海</div>
+  <div class="subline">HAND-WRITTEN WEBGL · NO 3D ENGINE</div>
+  <div class="credit">MADE BY <b>WANG</b> · 2026</div>
+</div>
+
+<script>
+const canvas = document.getElementById('gl')
+const gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' })
+      || canvas.getContext('experimental-webgl')
+
+const VERT = `attribute vec2 pos; void main(){ gl_Position = vec4(pos, 0.0, 1.0); }`
+
+const FRAG = `
+precision highp float;
+uniform vec2 uRes;
+uniform float uTime;
+uniform float uYaw;
+uniform float uPitch;
+uniform sampler2D uDay;
+uniform sampler2D uNight;
+uniform sampler2D uWater;
+uniform sampler2D uTopo;
+
+// ───────── 快速噪声（无 sin，省算力） ─────────
+float h31(vec3 p){
+  p = fract(p * 0.3183099 + 0.1);
+  p *= 17.0;
+  return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+}
+float n3(vec3 p){
+  vec3 i = floor(p), f = fract(p);
+  f = f*f*(3.0-2.0*f);
+  float a = h31(i);
+  float b = h31(i + vec3(1.0, 0.0, 0.0));
+  float c = h31(i + vec3(0.0, 1.0, 0.0));
+  float d = h31(i + vec3(1.0, 1.0, 0.0));
+  float e = h31(i + vec3(0.0, 0.0, 1.0));
+  float g = h31(i + vec3(1.0, 0.0, 1.0));
+  float h = h31(i + vec3(0.0, 1.0, 1.0));
+  float k = h31(i + vec3(1.0, 1.0, 1.0));
+  return mix(mix(mix(a,b,f.x), mix(c,d,f.x), f.y), mix(mix(e,g,f.x), mix(h,k,f.x), f.y), f.z);
+}
+float fbm3(vec3 p){
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 3; i++){ v += a * n3(p); p = p * 2.05 + 3.7; a *= 0.5; }
+  return v;
+}
+
+// ───────── 视角旋转 ─────────
+const float TILT = 0.95;   // 行星轴倾角：让视野落在中纬，而不是极区
+
+vec3 rotN(vec3 n){
+  float cy = cos(uYaw), sy = sin(uYaw);
+  float cp = cos(uPitch + TILT), sp = sin(uPitch + TILT);
+  vec3 a = vec3(cy * n.x - sy * n.z, n.y, sy * n.x + cy * n.z);
+  return vec3(a.x, cp * a.y - sp * a.z, sp * a.y + cp * a.z);
+}
+
+// ───────── 卫星精灵 ─────────
+vec3 satSprite(vec3 col, vec2 uv, vec2 pos, float size, float bright){
+  vec2 q = (uv - pos) / size;
+  float d = length(q);
+  col += vec3(0.55, 0.82, 1.0) * exp(-d * d * 2.2) * 0.13 * bright;
+  float panel = (1.0 - smoothstep(0.10, 0.22, abs(q.y))) * step(0.55, abs(q.x)) * (1.0 - smoothstep(1.55, 1.85, abs(q.x)));
+  col = mix(col, vec3(0.40, 0.58, 0.74), panel * 0.85 * bright);
+  col = mix(col, vec3(0.90, 0.95, 1.0), (1.0 - smoothstep(0.22, 0.45, d)) * bright);
+  return col;
+}
+
+void main(){
+  vec2 uv = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y;
+  float tm = uTime;
+  vec3 sunDir = normalize(vec3(-0.58, 0.46, 0.67));
+
+  // ═════ 深空：星 + 星云 ═════
+  vec3 col = vec3(0.003, 0.006, 0.014);
+
+  vec2 sGrid = uv * vec2(170.0, 270.0);
+  vec2 si = floor(sGrid), sf = fract(sGrid) - 0.5;
+  float hs = h31(vec3(si, 1.0));
+  float star = (1.0 - smoothstep(0.0, 0.22, length(sf))) * step(0.984, hs) * (hs - 0.984) * 55.0;
+  star *= 0.62 + 0.38 * sin(tm * 1.7 + hs * 50.0);
+  col += mix(vec3(0.72, 0.84, 1.0), vec3(1.0, 0.90, 0.74), h31(vec3(si, 2.0))) * star;
+
+  // 银河带
+  float band = exp(-pow((uv.y - 0.30 - 0.06 * uv.x) * 3.4, 2.0));
+  col += vec3(0.030, 0.042, 0.070) * band * (0.35 + 0.65 * fbm3(vec3(uv * 2.6, 1.0)));
+  col += vec3(0.045, 0.025, 0.060) * band * fbm3(vec3(uv * 5.2 + 9.0, 2.0)) * 0.6;
+
+  // ═════ 行星 ═════
+  vec2 center = vec2(0.0, -1.05);
+  float R = 1.05;
+  vec2 p = uv - center;
+  float d = length(p);
+
+  if (d < R + 0.002){
+    float z = sqrt(max(R * R - d * d, 0.0)) / R;
+    vec3 nView = normalize(vec3(p / R, z));
+    vec3 nw = rotN(nView);
+
+    // 缓慢自转
+    float spin = tm * 0.004;
+    nw = vec3(cos(spin) * nw.x - sin(spin) * nw.z, nw.y, sin(spin) * nw.x + cos(spin) * nw.z);
+
+    // 等距圆柱投影坐标
+    float lat = asin(clamp(nw.y, -1.0, 1.0));
+    float lon = atan(nw.x, nw.z);
+    vec2 tu = vec2(lon / 6.2831853 + 0.5, 0.5 - lat / 3.1415926);
+
+    vec3 dayTex = texture2D(uDay, tu).rgb;
+    vec3 nightTex = texture2D(uNight, tu).rgb;
+    float water = texture2D(uWater, tu).r;
+    float topo = texture2D(uTopo, tu).r;
+
+    // 地形起伏：拓扑图给一点明暗
+    dayTex *= 0.86 + 0.34 * smoothstep(0.15, 0.92, topo);
+    // 轻度 S 曲线：压暗中间调、提亮高光，让海洋更有纵深
+    dayTex = mix(dayTex, dayTex * dayTex * 1.35, 0.32) * 1.06;
+
+    // ── 光照 ──
+    float ndl = dot(nw, sunDir);
+    float dayF = smoothstep(-0.06, 0.20, ndl);
+    vec3 surf = dayTex * (0.020 + 1.28 * clamp(ndl, 0.0, 1.0));
+
+    // 海面太阳反光
+    vec3 vdir = rotN(vec3(0.0, 0.0, 1.0));
+    vec3 hv = normalize(sunDir + vdir);
+    float spec = pow(max(dot(nw, hv), 0.0), 85.0) * water;
+    surf += vec3(1.0, 0.95, 0.86) * spec * 2.0 * dayF;
+
+    // 夜面城市灯光
+    surf += nightTex * (1.0 - dayF) * 2.2;
+    surf += vec3(0.004, 0.008, 0.018) * (1.0 - dayF);
+
+    // 晨昏线暖光
+    surf += vec3(1.0, 0.46, 0.20) * exp(-pow((ndl + 0.01) * 16.0, 2.0)) * 0.16;
+
+    // ── 云层（程序生成，叠在照片地球上） ──
+    float cloudN = fbm3(nw * 6.4 + vec3(tm * 0.006, 0.0, tm * 0.002));
+    float cloudH = fbm3(vec3(nw.x * 11.0, nw.y * 4.0, nw.z * 11.0));
+    float cloud = smoothstep(0.560, 0.710, cloudN) * 0.70 + smoothstep(0.640, 0.790, cloudH) * 0.14;
+    cloud = clamp(cloud, 0.0, 0.72);
+    float clLit = 0.05 + 0.95 * clamp(ndl, 0.0, 1.0);
+    vec3 clCol = vec3(1.0, 0.99, 0.97) * clLit;
+    surf = mix(surf, clCol, cloud * (0.40 + 0.60 * max(nView.z, 0.0)));
+
+    // ── 大气：临边雾霭 + 边缘散射 ──
+    float air = pow(1.0 - max(nView.z, 0.0), 2.2);
+    surf = mix(surf, surf * vec3(0.74, 0.87, 1.02) + vec3(0.022, 0.060, 0.130), air * 0.28);
+    float fres = pow(1.0 - max(nView.z, 0.0), 2.4);
+    surf += vec3(0.22, 0.48, 0.94) * fres * (0.08 + 0.34 * dayF);
+
+    // ── 立体扫描：一道平面从北极扫到南极 ──
+    float lonS = atan(nw.x, nw.z);
+    float scanT = mod(tm * 0.16, 1.0);
+    float scanLat = mix(1.35, -1.35, scanT);
+    float dL = lat - scanLat;
+
+    float band = exp(-pow(dL * 26.0, 2.0));            // 主亮带
+    float halo = exp(-pow(dL * 6.0, 2.0)) * 0.30;      // 外围辉光
+    // 拖尾只出现在「已经扫过」的一侧（扫描从北往南走，所以是 lat > scanLat）
+    float trail = exp(-max(lat - scanLat, 0.0) * 5.5) * step(scanLat, lat) * 0.26;
+    float grid = smoothstep(0.975, 0.998, abs(sin(lonS * 22.0))) * (band + halo * 0.6);
+
+    vec3 scanCol = vec3(0.32, 1.0, 1.0);
+    float scanLit = 0.45 + 0.55 * dayF;
+    surf += scanCol * (band * 1.00 + halo * 0.38 + trail) * scanLit;
+    surf += scanCol * grid * 0.42;
+    // 扫描带上的点云颗粒
+    float dots = step(0.986, h31(floor(nw * 330.0))) * band;
+    surf += scanCol * dots * 1.6;
+
+    col = surf;
+  }
+
+  // 大气辉光（地平线上方）
+  if (d >= R){
+    float h = d - R;
+    float atmo = exp(-h * 44.0) * 1.05 + exp(-h * 9.0) * 0.24 + exp(-h * 2.6) * 0.04;
+    col += vec3(0.24, 0.52, 0.96) * atmo;
+    col += vec3(0.60, 0.44, 0.28) * exp(-h * 80.0) * 0.30 * smoothstep(-0.12, 0.55, uv.x);
+  }
+
+  // ═════ 卫星 ═════
+  for (int i = 0; i < 2; i++){
+    float fi = float(i);
+    float speed = 0.050 + fi * 0.028;
+    float x = fract(tm * speed + fi * 0.43) * 1.30 - 0.65;
+    float y = 0.285 - fi * 0.105 + 0.018 * sin(tm * 0.4 + fi * 2.0);
+    float size = 0.0072 - fi * 0.0014;
+    vec2 pos = vec2(x, y);
+    for (int j = 1; j <= 4; j++){
+      vec2 tp = pos - vec2(float(j) * speed * 0.055, 0.0);
+      col = satSprite(col, uv, tp, size * 0.8, 0.26 / float(j));
+    }
+    col = satSprite(col, uv, pos, size, 1.0);
+    float lit = exp(-length((uv - pos - vec2(0.0, size * 0.55)) / size) * 2.4);
+    col += vec3(1.0, 0.18, 0.12) * lit * (0.5 + 0.5 * sin(tm * 4.0 + fi * 3.0)) * 0.85;
+  }
+
+  // ═════ 双月 ═════
+  for (int i = 0; i < 2; i++){
+    float fi = float(i);
+    vec2 mp = vec2(0.135 + fi * 0.075 + 0.004 * sin(tm * 0.18 + fi), 0.295 - fi * 0.075);
+    float mrad = 0.036 - fi * 0.020;
+    float dm = length(uv - mp);
+    if (dm < mrad + 0.002){
+      vec3 mn = normalize(vec3((uv - mp) / mrad, sqrt(max(mrad * mrad - dm * dm, 0.0)) / mrad));
+      float ml = clamp(dot(mn, sunDir) * 0.9 + 0.12, 0.05, 1.0);
+      vec3 mc = mix(vec3(0.08, 0.10, 0.14), vec3(0.86, 0.90, 0.96), ml);
+      mc += vec3(0.22, 0.50, 0.82) * pow(1.0 - max(mn.z, 0.0), 2.6) * 0.55;
+      col = mix(col, mc, 1.0 - smoothstep(mrad - 0.0010, mrad + 0.0010, dm));
+    }
+    col += vec3(0.14, 0.26, 0.42) * exp(-pow((dm - mrad) * 70.0, 2.0)) * 0.20;
+  }
+
+  // ═════ 彗星（周期性划过） ═════
+  float ca = mod(tm, 34.0) / 34.0;
+  if (ca < 0.55){
+    float t2 = ca / 0.55;
+    vec2 cp = vec2(-0.55 + t2 * 1.10, 0.42 - t2 * 0.30);
+    vec2 dirC = normalize(vec2(1.10, -0.30));
+    vec2 rel = uv - cp;
+    float along = dot(rel, dirC);
+    float perp = length(rel - dirC * along);
+    float head = exp(-pow(length(rel) * 260.0, 2.0)) * 1.8;
+    float tail = exp(-max(-along, 0.0) * 8.0) * exp(-pow(perp * 120.0, 2.0)) * step(along, 0.0) * 0.9;
+    col += vec3(0.70, 0.86, 1.0) * (head + tail) * smoothstep(0.0, 0.15, t2) * smoothstep(1.0, 0.75, t2);
+  }
+
+  // ═════ 后期 ═════
+  float d2 = length(uv);
+  col *= 1.0 - 0.40 * d2 * d2;
+  col = (col * (2.51 * col + 0.03)) / (col * (2.43 * col + 0.59) + 0.14);
+  col.r *= 1.0 + 0.05 * d2;
+  col.b *= 1.0 - 0.03 * d2;
+  col += (h31(vec3(gl_FragCoord.xy, fract(tm) * 57.0)) - 0.5) * 0.018;
+  gl_FragColor = vec4(max(col, 0.0), 1.0);
+}
+`
+
+const makeShader = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); return s }
+const fail = (text) => {
+  document.body.innerHTML = '<pre style="color:#ff8080;font:11px/1.45 ui-monospace,monospace;padding:16px;white-space:pre-wrap">' +
+    text.replace(/[<>&]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;' }[c])) + '</pre>'
+}
+
+if (!gl) { fail('WebGL 不可用') } else {
+  const vs = makeShader(gl.VERTEX_SHADER, VERT)
+  const fs = makeShader(gl.FRAGMENT_SHADER, FRAG)
+  const prog = gl.createProgram()
+  gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog)
+  if (!gl.getShaderParameter(fs, gl.COMPILE_STATUS) || !gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+    fail('shader 编译失败\n\n' + (gl.getShaderInfoLog(fs) || '') + '\n' + (gl.getProgramInfoLog(prog) || ''))
+  } else {
+    gl.useProgram(prog)
+    const buf = gl.createBuffer()
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf)
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+    const loc = gl.getAttribLocation(prog, 'pos')
+    gl.enableVertexAttribArray(loc)
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
+
+    const uRes = gl.getUniformLocation(prog, 'uRes')
+    const uTime = gl.getUniformLocation(prog, 'uTime')
+    const uYaw = gl.getUniformLocation(prog, 'uYaw')
+    const uPitch = gl.getUniformLocation(prog, 'uPitch')
+    const uDayLoc = gl.getUniformLocation(prog, 'uDay')
+    const uNightLoc = gl.getUniformLocation(prog, 'uNight')
+    const uWaterLoc = gl.getUniformLocation(prog, 'uWater')
+    const uTopoLoc = gl.getUniformLocation(prog, 'uTopo')
+
+    // ── 真地球贴图（Blue Marble） ──
+    let texLoaded = 0
+    function loadTex(url, unit, loc){
+      const img = new Image()
+      img.onload = () => {
+        const t = gl.createTexture()
+        gl.activeTexture(gl.TEXTURE0 + unit)
+        gl.bindTexture(gl.TEXTURE_2D, t)
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false)
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR)
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR)
+        gl.generateMipmap(gl.TEXTURE_2D)
+        gl.uniform1i(loc, unit)
+        texLoaded++
+        el('status').textContent = texLoaded >= 4 ? '扫 描 中' : '加载贴图 ' + texLoaded + '/4'
+      }
+      img.onerror = () => { texLoaded++; el('status').textContent = '贴图缺失 ' + texLoaded + '/4' }
+      img.src = url
+    }
+    loadTex('tex/earth-blue-marble.jpg', 0, uDayLoc)
+    loadTex('tex/earth-night.jpg', 1, uNightLoc)
+    loadTex('tex/earth-water.png', 2, uWaterLoc)
+    loadTex('tex/earth-topology.png', 3, uTopoLoc)
+    const el = (id) => document.getElementById(id)
+
+    const qp = new URLSearchParams(location.search)
+    if (qp.get('introhold')) document.getElementById('intro').style.animation = 'none'
+    if (qp.get('nointro')) document.getElementById('intro').style.display = 'none'
+    const STILL = /still/.test(location.search)
+    let yaw = parseFloat(qp.get('yaw') || '0')
+    let pitch = parseFloat(qp.get('pitch') || '0')
+    let velY = 0, velP = 0, dragging = false, lastX = 0, lastY = 0, moved = false
+
+    canvas.addEventListener('pointerdown', (e) => {
+      dragging = true; moved = false; lastX = e.clientX; lastY = e.clientY
+      canvas.setPointerCapture?.(e.pointerId)
+      startAudio()
+    })
+    canvas.addEventListener('pointermove', (e) => {
+      if (!dragging) return
+      const dx = e.clientX - lastX, dy = e.clientY - lastY
+      if (Math.abs(dx) + Math.abs(dy) > 1) moved = true
+      lastX = e.clientX; lastY = e.clientY
+      yaw += dx * 0.0045
+      pitch = Math.max(-0.75, Math.min(0.75, pitch + dy * 0.0035))
+      velY = dx * 0.0045; velP = dy * 0.0035
+    })
+    const endDrag = () => { dragging = false }
+    canvas.addEventListener('pointerup', endDrag)
+    canvas.addEventListener('pointercancel', endDrag)
+    canvas.addEventListener('pointerleave', endDrag)
+
+    let frames = 0, lastFps = performance.now(), started = performance.now()
+    let frameCount = 0
+    let scale = 0.75, fpsAvg = 60, lastAdjust = 0
+
+    const resize = () => {
+      canvas.width = Math.max(2, Math.floor(innerWidth * (devicePixelRatio || 1) * scale))
+      canvas.height = Math.max(2, Math.floor(innerHeight * (devicePixelRatio || 1) * scale))
+      gl.viewport(0, 0, canvas.width, canvas.height)
+      el('scale').textContent = scale.toFixed(2)
+    }
+    resize()
+    addEventListener('resize', resize)
+
+    const loop = () => {
+      const now = performance.now()
+      const t = STILL ? (parseFloat(qp.get('t')) || 12.0) : (now - started) / 1000
+      if (texLoaded < 4){
+        gl.clearColor(0.0, 0.0, 0.0, 1.0)
+        gl.clear(gl.COLOR_BUFFER_BIT)
+        requestAnimationFrame(loop)
+        return
+      }
+      frameCount++
+      if (!dragging){ yaw += velY; pitch = Math.max(-0.75, Math.min(0.75, pitch + velP)); velY *= 0.94; velP *= 0.94 }
+      gl.uniform2f(uRes, canvas.width, canvas.height)
+      gl.uniform1f(uTime, t)
+      gl.uniform1f(uYaw, yaw)
+      gl.uniform1f(uPitch, pitch)
+      gl.drawArrays(gl.TRIANGLES, 0, 3)
+
+      frames++
+      if (now - lastFps > 500) {
+        const fps = Math.round((frames * 1000) / (now - lastFps))
+        el('fps').textContent = fps
+        fpsAvg = fpsAvg * 0.7 + fps * 0.3
+        frames = 0; lastFps = now
+        if (now - lastAdjust > 2000) {
+          if (fpsAvg < 26 && scale > 0.32) { scale = Math.max(0.32, scale - 0.07); lastAdjust = now; resize() }
+          else if (fpsAvg > 50 && scale < 0.75) { scale = Math.min(0.75, scale + 0.05); lastAdjust = now; resize() }
+        }
+      }
+      const lon = Math.round(((t * 0.85) % 6.2831853) / 6.2831853 * 360 - 180)
+      el('coord').textContent = 'LAT ' + (20 + 6 * Math.sin(t * 0.2)).toFixed(1) + '° · LON ' + String(lon).padStart(3, '0')
+      const scanDeg = (1.35 - 2.70 * ((t * 0.16) % 1)) * 180 / Math.PI
+      el('cloud').textContent = 'LAT ' + (scanDeg >= 0 ? '+' : '') + scanDeg.toFixed(1) + '°'
+      el('yawv').textContent = Math.round((yaw * 180 / Math.PI) % 360)
+      if (!STILL || frameCount < 3) requestAnimationFrame(loop)
+    }
+    loop()
+  }
+}
+
+// ═════════════ 环境音：程序合成，无外部文件 ═════════════
+const audioBtn = document.getElementById('audioBtn')
+let audioCtx = null, master = null, reverbIn = null, audioOn = true, chordTimer = null, bellTimer = null
+
+const CHORDS = [
+  [110.00, 164.81, 261.63, 493.88],  // Am9
+  [87.31, 130.81, 220.00, 329.63],   // Fmaj7
+  [130.81, 196.00, 329.63, 587.33],  // Cmaj9
+  [98.00, 146.83, 246.94, 329.63],   // G6
+]
+
+function startAudio(){
+  if (audioCtx) { if (audioCtx.state === 'suspended') audioCtx.resume(); return }
+  const AC = window.AudioContext || window.webkitAudioContext
+  if (!AC) return
+  audioCtx = new AC()
+  master = audioCtx.createGain()
+  master.gain.value = 0.0001
+
+  // 压缩器：把整体音量抬上去又不爆音
+  const comp = audioCtx.createDynamicsCompressor()
+  comp.threshold.value = -16
+  comp.knee.value = 18
+  comp.ratio.value = 4
+  comp.attack.value = 0.008
+  comp.release.value = 0.35
+  master.connect(comp)
+  comp.connect(audioCtx.destination)
+
+  // 生成混响脉冲（4.5 秒指数衰减噪声）
+  const len = Math.floor(audioCtx.sampleRate * 4.5)
+  const impulse = audioCtx.createBuffer(2, len, audioCtx.sampleRate)
+  for (let ch = 0; ch < 2; ch++){
+    const data = impulse.getChannelData(ch)
+    for (let i = 0; i < len; i++){
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.8)
+    }
+  }
+  const conv = audioCtx.createConvolver()
+  conv.buffer = impulse
+  const wet = audioCtx.createGain()
+  wet.gain.value = 0.9
+  conv.connect(wet)
+  wet.connect(master)
+  reverbIn = audioCtx.createGain()
+  reverbIn.gain.value = 0.55
+  reverbIn.connect(conv)
+
+  // 低频持续音（管风琴般的底）
+  const drone = audioCtx.createOscillator()
+  drone.type = 'sine'
+  drone.frequency.value = 55
+  const droneGain = audioCtx.createGain()
+  droneGain.gain.value = 0.075
+  drone.connect(droneGain)
+  droneGain.connect(master)
+  drone.start()
+
+  // 副低频（五度）
+  const drone5 = audioCtx.createOscillator()
+  drone5.type = 'sine'
+  drone5.frequency.value = 82.41
+  const drone5Gain = audioCtx.createGain()
+  drone5Gain.gain.value = 0.038
+  drone5.connect(drone5Gain)
+  drone5Gain.connect(master)
+  drone5.start()
+
+  const FADE_IN = 7.0
+  master.gain.linearRampToValueAtTime(0.55, audioCtx.currentTime + FADE_IN)
+
+  // 声音：每个和弦 4 个声部，正弦 + 三角微失谐
+  function voice(freq, t0, dur, amp, attack){
+    const g = audioCtx.createGain()
+    g.gain.setValueAtTime(0.0001, t0)
+    g.gain.exponentialRampToValueAtTime(amp, t0 + attack)
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur)
+
+    const filt = audioCtx.createBiquadFilter()
+    filt.type = 'lowpass'
+    filt.frequency.value = 1100
+    filt.Q.value = 0.5
+
+    const o1 = audioCtx.createOscillator(); o1.type = 'sine'; o1.frequency.value = freq
+    const o2 = audioCtx.createOscillator(); o2.type = 'triangle'; o2.frequency.value = freq * 1.0035
+    o1.connect(filt); o2.connect(filt)
+    filt.connect(g)
+    g.connect(master)
+    if (reverbIn) g.connect(reverbIn)
+
+    o1.start(t0); o2.start(t0)
+    o1.stop(t0 + dur + 0.2); o2.stop(t0 + dur + 0.2)
+  }
+
+  function playChord(index){
+    if (!audioCtx) return
+    const t0 = audioCtx.currentTime + 0.05
+    const chord = CHORDS[index % CHORDS.length]
+    const dur = 9.0
+    chord.forEach((f, i) => {
+      voice(f, t0, dur, 0.095 / (1 + i * 0.45), 2.6)
+      voice(f * 2, t0 + 0.3, dur * 0.8, 0.024 / (1 + i * 0.5), 3.2)   // 高八度泛音
+    })
+  }
+
+  function bell(){
+    if (!audioCtx) return
+    const t0 = audioCtx.currentTime + 0.02
+    const freq = [1046.5, 1174.7, 1318.5, 1568.0][Math.floor(Math.random() * 4)]
+    const g = audioCtx.createGain()
+    g.gain.setValueAtTime(0.0001, t0)
+    g.gain.exponentialRampToValueAtTime(0.040, t0 + 0.05)
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 5.5)
+    const o = audioCtx.createOscillator()
+    o.type = 'sine'; o.frequency.value = freq
+    o.connect(g); g.connect(master); if (reverbIn) g.connect(reverbIn)
+    o.start(t0); o.stop(t0 + 6)
+  }
+
+  let chordIndex = 0
+  playChord(chordIndex++)
+  chordTimer = setInterval(() => { playChord(chordIndex++) }, 7500)
+  bellTimer = setInterval(() => { if (Math.random() > 0.35) bell() }, 5200)
+}
+
+audioBtn.addEventListener('pointerdown', (e) => {
+  e.stopPropagation()
+  startAudio()
+  audioOn = !audioOn
+  if (master && audioCtx){
+    master.gain.cancelScheduledValues(audioCtx.currentTime)
+    master.gain.linearRampToValueAtTime(audioOn ? 0.55 : 0.0001, audioCtx.currentTime + 0.6)
+  }
+  audioBtn.classList.toggle('off', !audioOn)
+})
+</script>
+</body>
+</html>
